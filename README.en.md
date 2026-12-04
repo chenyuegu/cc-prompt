@@ -2,28 +2,32 @@
 
 [简体中文](README.md) | English
 
-Prompt enhancement mod for the Claude desktop app's Code tab: write a rough draft in the prompt box, click `✦` in the footer, and the session's current model rewrites it **in place** into a precise prompt using recent conversation context. Press `Ctrl+Z` once to restore your original draft — sending is always up to you.
+Prompt enhancement mod for both the **Claude desktop app's Code tab** and the **Claude Code terminal (CLI)**: write a rough draft in the prompt box, click `✦` in the desktop footer or `Enhance ^E` (`Ctrl+E`) above the terminal prompt, and the session's current model rewrites it **in place** into a precise prompt using recent conversation context. Revert in one step — sending is always up to you.
 
-> Idea and system prompt adapted from [cc-prompt-enhance-mod](https://github.com/yibudak/cc-prompt-enhance-mod) (MIT). This mod redesigns the entry point and undo flow specifically for the desktop app.
+> Idea and system prompt adapted from [cc-prompt-enhance-mod](https://github.com/yibudak/cc-prompt-enhance-mod) (MIT). This mod adapts automatically to both desktop and terminal surfaces within a single plugin.
 
 ## Features
 
-- **One-click in-place rewrite**: Click `✦` in the footer below the prompt box to sharpen your draft with recent conversation context.
-- **Instant undo (`Ctrl+Z` / `↺`)**: After rewriting, the glyph turns into `↺`. Click it or press `Ctrl+Z` once to restore the original draft.
-- **Quiet status feedback**: Normally only the glyph is shown. On short drafts or errors, a short notice appears beside the glyph and clears after 6 seconds or on your next keystroke. While working, the glyph shimmers.
+- **Dual-surface adaptation**: Draws the `✦` / `↺` glyph in the desktop footer and an on-demand `Enhance ^E` / `Revert ^E` button in the band above the terminal prompt, sharing one rewrite and no-clobber core.
+- **One-click in-place rewrite**: Sharpens your draft using recent conversation context.
+- **One-step revert**: On desktop, the glyph turns into `↺` — click it or press `Ctrl+Z` once to restore the original draft. On terminal, press `Ctrl+E` again (or click `Revert ^E`).
+- **Quiet status feedback**: Desktop shows only the glyph at rest; terminal takes no row until a draft passes the gate. On short drafts or errors, a short notice appears beside the glyph or button and clears after 6 seconds or on your next keystroke. While working, the desktop glyph shimmers and the terminal band shows `Enhancing...`.
 - **No-clobber guard**: If you keep typing while the rewrite is in flight, your edits are kept and will not be overwritten.
 - **Follows the session model**: Uses the session's current model and credentials with `effort: 'low'` for fast rewrites.
 - **Length gate**: Drafts with CJK characters require at least 6 characters; other drafts require at least 2 words and 10 characters.
 
 ## Usage
 
-| Control | Action |
-| :- | :- |
-| `✦` button | In the footer to the left of the model name. Click to enhance the draft |
-| `Ctrl+Z` | Press once after enhancing to restore the original draft |
-| `↺` button | Shown after enhancing; click to restore the original draft |
+| Surface | Control | Action |
+| :- | :- | :- |
+| Desktop | `✦` button | In the footer to the left of the model name. Click to enhance the draft |
+| Desktop | `Ctrl+Z` | Press once after enhancing to restore the original draft |
+| Desktop | `↺` button | Shown after enhancing; click to restore the original draft |
+| Terminal (CLI) | `Enhance ^E` / `Revert ^E` button | Appears in the band above the prompt once the draft passes the gate; clickable in `/tui` fullscreen mode |
+| Terminal (CLI) | `Ctrl+E` | Enhance the draft, or press again to revert (requires the one-time keybinding below) |
+| Terminal (CLI) | `Ctrl+X` `Tab` → `E` | Zero-config path: focus the band above the prompt, then press `E` |
 
-> **Note**: Key chords such as `Ctrl+E` only fire in terminal sessions on Claude Code, not in the desktop app. Use the `✦` / `↺` glyph and `Ctrl+Z`.
+> **Note**: Key chords such as `Ctrl+E` only fire in terminal sessions on Claude Code, not in the desktop app. On desktop, use the `✦` / `↺` glyph and `Ctrl+Z`.
 
 ### How `Ctrl+Z` undo works
 
@@ -33,7 +37,7 @@ This mod writes the rewrite in two steps: `replace` with all but the last charac
 
 ## Installation
 
-Requires **Claude Code 2.1.334 or later**.
+Requires **Claude Code Desktop engine 2.1.334 or later; Claude Code CLI 2.1.325 or later**.
 
 Pick one of the two methods below. If both are present, the marketplace install takes precedence and the skills-directory copy is skipped. Open a new session after installing.
 
@@ -77,11 +81,27 @@ claude plugin install cc-prompt --marketplace chenyuegu/cc-prompt
 - Update: `claude plugin update cc-prompt`, then restart your session.
 - Uninstall: `claude plugin uninstall cc-prompt`.
 
+### `Ctrl+E` (terminal, one-time setup)
+
+A plugin cannot register global keybindings on its own. To trigger enhance / revert with `Ctrl+E` in the terminal, add this entry to `~/.claude/keybindings.json` (run `/keybindings` in Claude Code to open it, and merge into `bindings` if you already have entries):
+
+```json
+{
+  "bindings": [
+    { "context": "Global", "bindings": { "ctrl+e": "app:cycleDiffBase" } }
+  ]
+}
+```
+
+Without this binding, press `Ctrl+X` `Tab` to focus the band, then `E`, or click the button in `/tui` fullscreen mode.
+
 ## Known Limitations
 
-- **No `✦` button on the first message of a brand-new session.** The desktop app does not spawn a session engine process until the first message is sent, so plugins load only after the session is created. The button appears normally from the second message onward.
-- **Desktop only.** [hooks/register.tsx](hooks/register.tsx) pins `SURFACE = 'desktop'`; nothing is rendered in Claude Code terminal (CLI) sessions.
-- **Manual edits end quick revert.** Once you edit any character of the rewritten prompt, `Ctrl+Z` is handed back to the app's own undo stack and no longer restores the original draft.
+- **No `✦` button on the first message of a brand-new session (desktop only).** The desktop app does not spawn a session engine process until the first message is sent, so plugins load only after the session is created. The button appears normally from the second message onward.
+- **`Ctrl+Z` does not revert in the terminal.** The terminal composer's default undo key is `Ctrl+_`, not `Ctrl+Z`; press `Ctrl+E` again (or click `Revert ^E`) to restore the original draft.
+- **No UI on VS Code or mobile.** Only the `desktop` and `terminal` surfaces are rendered.
+- **Trade-offs of the `Ctrl+E` binding.** While the button is visible, `Ctrl+E` does not jump to end of line (use `End` instead); when `/diff` is open, `Ctrl+E` goes to the diff panel; the `^E` label is static and does not update if you bind a different key.
+- **Manual edits end quick revert.** Once you edit any character of the rewritten prompt, quick revert ends (`Ctrl+Z` returns to the desktop app's own undo stack, and the terminal button switches back to `Enhance ^E`).
 
 ## Permissions & Privacy
 
@@ -110,7 +130,7 @@ claude plugin install cc-prompt --marketplace chenyuegu/cc-prompt
 
 ## Development
 
-Run from the repository root (requires engine 2.1.334 or later):
+Run from the repository root (requires engine 2.1.325 or later):
 
 ```bash
 claude plugin validate .

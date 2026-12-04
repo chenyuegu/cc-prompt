@@ -1,9 +1,9 @@
 {
   "name": "cc-prompt",
-  "version": "0.1.0",
-  "description": "Enhance glyph for the Claude desktop app: the session's model sharpens the draft in the prompt box, and ctrl+z brings the original back",
+  "version": "0.2.0",
+  "description": "Prompt enhancement for the Claude desktop app and the Claude Code terminal: the session's model sharpens the draft in the prompt box in place, and pressing again brings the original back",
   "license": "MIT",
   "author": { "name": "chenyuegu" },
-  "keywords": ["mod", "prompt", "enhance", "desktop"],
+  "keywords": ["mod", "prompt", "enhance", "desktop", "cli", "terminal"],
   "types": "./types/index.d.ts"
 }

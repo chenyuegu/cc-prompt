@@ -6,14 +6,12 @@ const EFFORT = 'low'
 const RECENT_MESSAGES = 10
 const MESSAGE_CHARS = 2000
 const CONTEXT_CHARS = 12000
-// The one surface this mod draws on
-const SURFACE = 'desktop'
 // What the glyph shows while the model works: a sparkle that shimmers
 const SPARK = ['✦', '✧', '✶', '✧'] as const
 const SPARK_MS = 150
 // How long a line beside the glyph stays
 const NOTICE_MS = 6000
-// What is said beside the glyph, kept short: the footer is a tight row
+// What is said beside the glyph or the button, kept short: the footer is a tight row
 const SAID = {
   tooShort: 'Too short to enhance',
   changed: 'Kept your version',
@@ -176,8 +174,8 @@ const conversation = async ($: EngineInterface) => {
 
 const unfence = (text: string) => text.trim().replace(/^```[^\n]*\n([\s\S]*?)\n```$/, '$1').trim()
 
-// Why there is no rewrite, as the footer says it: forty characters at most,
-// the footer being a tight row
+// Why there is no rewrite, as it is said: forty characters at most, the footer
+// being a tight row
 type Outcome = { text: string } | { failure: string }
 
 // One completion, on the model the session itself runs on: the rewrite, or
@@ -301,7 +299,8 @@ const tookOff = async ($: EngineInterface, e: PromptEditInput, r: PromptBox) => 
   return true
 }
 
-// The glyph in the footer: enhance what the box holds, or bring the original back
+// The glyph in the footer and the button in the band: enhance what the box
+// holds, or bring the original back
 const press = async ($: EngineInterface) => {
   if (await read($, isBusy)) return
   const draft = (await $.prompt.read()).text
@@ -325,6 +324,14 @@ const sync = async ($: EngineInterface, text: string) => {
   const last = await read($, rewritten)
   if (last !== null && last !== undefined) await update($, rewritten, () => null)
 }
+
+// The four pieces of state both surfaces draw from
+const stand = async ($: EngineInterface) => ({
+  busy: await read($, isBusy),
+  canRevert: (await read($, previous)) !== null,
+  draft: await read($, hasDraft),
+  line: await read($, notice),
+})
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -376,13 +383,10 @@ export const register: Register = on => {
   // written, so the line lands to its right. The site is every mod's: what the
   // ones beneath draw stays in the tree.
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    if (e.surface !== SURFACE) return next(e)
+    if (e.surface !== 'desktop') return next(e)
 
     const beneath = await next(e)
-    const busy = await read($, isBusy)
-    const canRevert = (await read($, previous)) !== null
-    const draft = await read($, hasDraft)
-    const line = await read($, notice)
+    const { busy, canRevert, draft, line } = await stand($)
     const { Box, Button, Text } = $.ui.resolve(e)
     const label = busy ? SPARK[(await read($, frame)) % SPARK.length] : canRevert ? '↺' : '✦'
 
@@ -391,6 +395,39 @@ export const register: Register = on => {
         {beneath}
         {line !== null && line !== undefined && <Text dimColor>{line.text}</Text>}
         <Button key="enhance" plain label={label} dimColor={!draft && !canRevert} onPress={() => press($)} />
+      </Box>
+    )
+  })
+
+  // The band above the prompt on a terminal: the same enhance and revert, in words
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    // The band is the terminal's: the desktop app has the glyph in its footer
+    if (e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+
+    const { busy, canRevert, draft, line } = await stand($)
+    const isSaid = line !== null && line !== undefined
+    // Nothing to press and nothing to say: no row
+    if (!busy && !canRevert && !draft && !isSaid) return next(e)
+
+    const { Box, Button, Text } = $.ui.resolve(e)
+    if (busy) {
+      return (
+        <Box>
+          <Text dimColor>Enhancing...</Text>
+        </Box>
+      )
+    }
+
+    return (
+      <Box flexDirection="row" columnGap={1}>
+        <Button
+          key="enhance"
+          label={`${canRevert ? 'Revert' : 'Enhance'} ^E`}
+          hotkey="e"
+          action="app:cycleDiffBase"
+          onPress={() => press($)}
+        />
+        {isSaid && <Text dimColor>{line.text}</Text>}
       </Box>
     )
   })

@@ -40,16 +40,25 @@ export const ROW = {
   },
 } as const
 
+// The same band, on a terminal
+export const BAND = { ...ROW, surface: 'terminal' } as const
+
 export type Modes = Mounted<'desktop', 'SessionMode'>
+export type Band = Mounted<'terminal', 'AbovePrompt'>
+// What the readers below need of a drawing: the glyph's footer or the button's band
+type Site = Pick<Mounted, 'find' | 'findAll'>
 
-// What the glyph shows now
-export const label = async (ui: Modes) => String((await ui.find({ type: 'Button', key: 'enhance' }))?.props.label)
+// What the glyph or the button shows now
+export const label = async (ui: Site) => String((await ui.find({ type: 'Button', key: 'enhance' }))?.props.label)
 
-// Whether a line says so beside the glyph
-export const said = async (ui: Modes, text: string | RegExp) => (await ui.find({ type: 'Text', text })) !== undefined
+// Whether there is no glyph and no button to press
+export const gone = async (ui: Site) => (await ui.find({ type: 'Button', key: 'enhance' })) === undefined
 
-// Everything drawn as text beside the glyph, in one string
-export const words = async (ui: Modes) =>
+// Whether a line says so beside it
+export const said = async (ui: Site, text: string | RegExp) => (await ui.find({ type: 'Text', text })) !== undefined
+
+// Everything drawn as text beside it, in one string
+export const words = async (ui: Site) =>
   (await ui.findAll({ type: 'Text' }))
     .map(found => found.text)
     .join(' | ')
@@ -57,7 +66,7 @@ export const words = async (ui: Modes) =>
 const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
 // The rewrite comes back fenced, as a model may send it despite the ask
-const ANSWER: ModelCompleteResult = { isAnswered: true, text: `\`\`\`\n${ENHANCED}\n\`\`\``, usage, model: SESSION_MODEL }
+const ANSWER: ModelCompleteResult = { isAnswered: true, text: `\`\`\`\n${ENHANCED}\n\`\`\``, usage }
 
 // What the engine answers beneath the plugin, as far as these flows reach: a
 // prompt box of the test's own, the model's answer, and a clock
