@@ -1,0 +1,12 @@
+# Laid down by the engine at every load and reload, and tied to the
+# engine build and the machine's own MCP connections: it regenerates,
+# so it is never committed
+.claude-plugin/types/
+
+# What the operating system and an editor leave behind
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.log

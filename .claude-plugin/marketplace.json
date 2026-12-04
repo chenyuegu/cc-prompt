@@ -1,0 +1,13 @@
+{
+  "name": "cc-prompt",
+  "description": "Prompt enhancement for the Claude desktop app",
+  "owner": { "name": "cc-prompt contributors" },
+  "plugins": [
+    {
+      "name": "cc-prompt",
+      "description": "Enhance glyph for the Claude desktop app: the session's model sharpens the draft in the prompt box, and ctrl+z brings the original back",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}
