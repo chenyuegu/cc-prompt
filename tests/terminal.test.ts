@@ -44,6 +44,8 @@ test('the button enhances the draft in place, and again brings the original back
 
   await ui.press({ key: 'enhance' })
   expect(w.box.text).toBe(ENHANCED)
+  // The clipboard stands in for a redo the desktop app cannot do: not the terminal's
+  expect(w.copies).toEqual([])
   expect(await label(ui)).toBe('Revert ^E')
 
   await ui.press({ key: 'enhance' })

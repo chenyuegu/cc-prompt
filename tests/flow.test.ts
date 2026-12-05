@@ -312,6 +312,7 @@ test('a draft typed meanwhile stays', async ($, on) => {
   expect(w.asks).toHaveLength(1)
   expect(w.box.text).toBe('typed meanwhile by its author')
   expect(w.fills).toEqual([])
+  expect(w.copies).toEqual([])
   expect(await said(ui, 'Kept your version')).toBe(true)
   expect(await label(ui)).toBe('✦')
   await close(ui)
@@ -346,5 +347,50 @@ test('a recalled entry is enhanced like a typed one', async ($, on) => {
   await ui.press({ key: 'enhance' })
 
   expect(w.box.text).toBe(ENHANCED)
+  await close(ui)
+})
+
+test('the rewrite goes to the clipboard too: ctrl+z leaves nothing to redo, so ctrl+v brings it back', async ($, on) => {
+  const w = world(on)
+  await type($, DRAFT)
+  const ui = await $.ui.mount(MODES)
+  await ui.press({ key: 'enhance' })
+
+  // What a paste then puts in the box is the rewrite, whole, and only once
+  expect(w.copies).toEqual([{ text: ENHANCED, surface: 'desktop' }])
+
+  await change($, ENHANCED, UNDONE)
+  expect(w.box.text).toBe(DRAFT)
+  expect(w.copies).toHaveLength(1)
+
+  // Pasted back, it is the person's own text: nothing is left to revert
+  await change($, DRAFT, ENHANCED)
+  expect(await label(ui)).toBe('✦')
+  expect(await words(ui)).not.toMatch(QUIET)
+  await close(ui)
+})
+
+test('where the clipboard takes nothing, the rewrite still lands and it is said', async ($, on) => {
+  const w = world(on, { copy: false })
+  await type($, DRAFT)
+  const ui = await $.ui.mount(MODES)
+  await ui.press({ key: 'enhance' })
+
+  expect(w.box.text).toBe(ENHANCED)
+  expect(await label(ui)).toBe('↺')
+  expect(await said(ui, 'Could not copy the rewrite')).toBe(true)
+  await close(ui)
+})
+
+test('nothing goes to the clipboard without a rewrite', async ($, on) => {
+  const w = world(on, { model: 'abort' })
+  await type($, DRAFT)
+  const ui = await $.ui.mount(MODES)
+
+  // A completion that fails, then a draft too short for the gate
+  await ui.press({ key: 'enhance' })
+  await type($, 'fix it')
+  await ui.press({ key: 'enhance' })
+  expect(w.copies).toEqual([])
   await close(ui)
 })

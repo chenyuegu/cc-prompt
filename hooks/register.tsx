@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, ModelCompleteResult, PromptBox, PromptEditInput, Register, SessionMessage } from 'claude-code'
+import type { EngineInterface, ModelCompleteResult, PromptBox, PromptEditInput, Register, RenderSurface, SessionMessage } from 'claude-code'
 
 // How hard the model thinks over a rewrite: a light piece of writing
 const EFFORT = 'low'
@@ -17,6 +17,7 @@ const SAID = {
   changed: 'Kept your version',
   notFilled: 'Could not replace the draft',
   notBack: 'Could not bring the original back',
+  notCopied: 'Could not copy the rewrite',
 }
 
 const hasDraft = atom({ plugin: 'cc-prompt', key: 'hasDraft' } as const, false)
@@ -300,8 +301,12 @@ const tookOff = async ($: EngineInterface, e: PromptEditInput, r: PromptBox) => 
 }
 
 // The glyph in the footer and the button in the band: enhance what the box
-// holds, or bring the original back
-const press = async ($: EngineInterface) => {
+// holds, or bring the original back.
+//
+// On the desktop an enhancement puts the rewrite on the clipboard too. ctrl+z
+// there brings the draft back in a way that leaves the app nothing to redo, so
+// ctrl+v is the way back to the rewrite.
+const press = async ($: EngineInterface, surface: RenderSurface) => {
   if (await read($, isBusy)) return
   const draft = (await $.prompt.read()).text
   if ((await read($, previous)) !== null) return revert($)
@@ -312,6 +317,10 @@ const press = async ($: EngineInterface) => {
   }
   const outcome = await enhance($, draft)
   if ('failure' in outcome) await say($, outcome.failure)
+  // The rewrite is in the box; only the copy went wrong
+  else if (surface === 'desktop' && !(await $.ui.copy({ text: outcome.text, surface })).isCopied) {
+    await say($, SAID.notCopied)
+  }
 }
 
 // Keeps the state on the box's text: a draft that passes the gate lights the
@@ -394,7 +403,7 @@ export const register: Register = on => {
       <Box flexDirection="row" columnGap={1}>
         {beneath}
         {line !== null && line !== undefined && <Text dimColor>{line.text}</Text>}
-        <Button key="enhance" plain label={label} dimColor={!draft && !canRevert} onPress={() => press($)} />
+        <Button key="enhance" plain label={label} dimColor={!draft && !canRevert} onPress={() => press($, e.surface)} />
       </Box>
     )
   })
@@ -425,7 +434,7 @@ export const register: Register = on => {
           label={`${canRevert ? 'Revert' : 'Enhance'} ^E`}
           hotkey="e"
           action="app:cycleDiffBase"
-          onPress={() => press($)}
+          onPress={() => press($, e.surface)}
         />
         {isSaid && <Text dimColor>{line.text}</Text>}
       </Box>

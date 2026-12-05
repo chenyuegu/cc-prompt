@@ -1,4 +1,4 @@
-import type { ModelCompleteResult, On } from 'claude-code'
+import type { ModelCompleteResult, On, RenderSurface } from 'claude-code'
 import type { Engine, Mounted } from 'claude-code/testing'
 import { mock } from 'claude-code/testing'
 
@@ -72,10 +72,17 @@ const ANSWER: ModelCompleteResult = { isAnswered: true, text: `\`\`\`\n${ENHANCE
 // prompt box of the test's own, the model's answer, and a clock
 export const world = (
   on: On,
-  options: { model?: 'answer' | 'hold' | 'refuse' | 'abort'; fill?: boolean; appends?: boolean; says?: string } = {},
+  options: {
+    model?: 'answer' | 'hold' | 'refuse' | 'abort'
+    fill?: boolean
+    appends?: boolean
+    says?: string
+    copy?: boolean
+  } = {},
 ) => {
   const box = { text: '', cursor: 0 }
   const fills: string[] = []
+  const copies: { text: string; surface?: RenderSurface }[] = []
   const asks: string[] = []
   const requests: { model: string; effort?: string }[] = []
   const clock = mock.clock(on)
@@ -124,8 +131,15 @@ export const world = (
     if (e.origin.kind === 'composer') box.text = ''
     return { text: e.text }
   })
+  // The clipboard of a surface, as the engine reaches it on the mod's behalf
+  on('ui.copy', (_, e) => {
+    copies.push({ text: e.text, surface: e.surface })
+    // One that takes nothing says why
+    if (options.copy === false) return { value: { isCopied: false, reason: 'no-clipboard' } }
+    return { value: { isCopied: true } }
+  })
 
-  return { box, fills, asks, requests, clock, release: () => release() }
+  return { box, fills, copies, asks, requests, clock, release: () => release() }
 }
 
 // Types into an empty box as the composer does. The kit raises the edit, though
